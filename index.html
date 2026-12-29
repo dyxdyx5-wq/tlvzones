@@ -16,9 +16,9 @@ button{border:none;border-radius:10px;font-weight:700;cursor:pointer}
 #camView{position:relative;width:100%;height:100%}
 video{width:100%;height:100%;object-fit:cover}
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
-.box{width:86%;max-width:400px;height:130px;border:3px solid #38bdf8;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.6)}
+.box{width:86%;max-width:400px;height:125px;border:3px solid #38bdf8;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.6);transition:border-color .2s}
 .hint{margin-top:12px;background:rgba(15,23,42,.85);padding:5px 12px;border-radius:16px;font-size:.85rem}
-.prev{margin-top:6px;font-size:.85rem;color:#38bdf8;background:rgba(0,0,0,.8);padding:5px 12px;border-radius:6px;max-width:88%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prev{margin-top:6px;font-size:.85rem;color:#94a3b8;background:rgba(0,0,0,.8);padding:5px 12px;border-radius:6px;max-width:88%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #start{position:absolute;inset:0;background:#0f172a;z-index:15;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
 .b-start{background:#0284c7;color:#fff;padding:16px 26px;font-size:1.15rem;margin-top:14px}
 #toast{position:fixed;bottom:24px;left:16px;right:16px;z-index:30;padding:18px;border-radius:16px;text-align:center;box-shadow:0 10px 25px rgba(0,0,0,.8);transform:translateY(150%);transition:transform .25s ease}
@@ -49,9 +49,9 @@ input{width:100%;padding:14px;font-size:1.1rem;border:2px solid #334155;border-r
 <div id="camView">
 <video id="vid" autoplay playsinline muted></video>
 <div class="ov">
-<div class="box"></div>
+<div class="box" id="scanBox"></div>
 <div class="hint">מקם את הרחוב והמספר במסגרת</div>
-<div class="prev" id="prev">ממתין לטקסט...</div>
+<div class="prev" id="prev">ממתין למדבקה...</div>
 </div>
 </div>
 <div id="manView">
@@ -67,7 +67,7 @@ input{width:100%;padding:14px;font-size:1.1rem;border:2px solid #334155;border-r
 <canvas id="cvs" style="display:none"></canvas>
 <script>
 const N_B=32.0965,S_B=32.0620,cache={};
-let worker=null,scanning=false,manual=false,tOut=null,lastA='',lastT=0;
+let worker=null,scanning=false,manual=false,tOut=null,lastA='',lastT=0,candidateA='';
 
 function loadOCR(){
 return new Promise((res,rej)=>{
@@ -91,7 +91,7 @@ const v=document.getElementById('vid');
 v.srcObject=s;await v.play();
 }catch(e){st.textContent='שגיאת מצלמה: '+e.name;return;}
 
-st.textContent='טוען מנוע קריאה (המתן)...';
+st.textContent='טוען מנוע קריאה...';
 try{
 await loadOCR();
 worker=await Tesseract.createWorker('heb');
@@ -104,24 +104,56 @@ scanning=true;loop();
 async function loop(){
 if(!scanning||manual)return;
 const v=document.getElementById('vid'),c=document.getElementById('cvs'),ctx=c.getContext('2d');
+const prev=document.getElementById('prev'),box=document.getElementById('scanBox');
+
 if(v.readyState===v.HAVE_ENOUGH_DATA&&worker){
 const w=v.videoWidth*.84,h=v.videoHeight*.24,x=(v.videoWidth-w)/2,y=(v.videoHeight-h)/2;
 c.width=w;c.height=h;ctx.drawImage(v,x,y,w,h,0,0,w,h);
 try{
-const r=await worker.recognize(c),txt=r.data.text.trim();
-if(txt)document.getElementById('prev').textContent='נקלט: '+txt.replace(/\n/g,' ');
+const r=await worker.recognize(c);
+const conf=r.data.confidence||0;
+const txt=r.data.text.trim();
+
+// סינון 1: התעלמות מרעשי רקע / רצפה עם רמת ביטחון נמוכה מ-68%
+if(conf<68){
+candidateA='';
+box.style.borderColor='#38bdf8';
+prev.textContent='ממתין לטקסט ברור...';
+prev.style.color='#94a3b8';
+}else{
 const addr=extract(txt);
-if(addr)await lookup(addr);
+if(addr){
+prev.textContent='זוהה: '+addr+' ('+Math.round(conf)+'%)';
+prev.style.color='#38bdf8';
+box.style.borderColor='#10b981';
+
+// סינון 2: אימות כפול - שולח למפה רק אם אותה כתובת נקלטה פעמיים ברצף
+if(addr===candidateA){
+await lookup(addr);
+}else{
+candidateA=addr;
+}
+}else{
+candidateA='';
+box.style.borderColor='#38bdf8';
+}
+}
 }catch(e){}
 }
-setTimeout(loop,450);
+setTimeout(loop,400);
 }
 
 function extract(t){
-for(let l of t.split('\n').map(s=>s.trim()).filter(s=>s.length>3)){
-if(/05\d|טלפון|נייד|הזמנה|מאת:|עבור:|קומה|דירה/.test(l))continue;
-if(/[א-ת]{2,}\s+\d{1,3}/.test(l)){
-return l.replace(/[^א-ת0-9\s"'-]/g,' ').replace(/\s+/g,' ').trim();
+for(let rawLine of t.split('\n')){
+// ניקוי תווים משובשים והשארת עברית, מספרים ורווחים בלבד
+let l=rawLine.replace(/[^א-ת0-9\s"'-]/g,' ').replace(/\s+/g,' ').trim();
+if(l.length<5)continue;
+if(/05\d|טלפון|נייד|הזמנה|מאת|עבור|קומה|דירה|כניסה|משלוח|תאריך/.test(l))continue;
+
+// סינון 3: חיפוש שם רחוב אמיתי (לפחות 3 אותיות עבריות רצופות) + מספר בית
+const match=l.match(/([א-ת]{3,}(?:\s+[א-ת"'-]{2,})*\s+\d{1,3}(?:\s+[א-ת]{2,}(?:\s+[א-ת]{2,})*)?)/);
+if(match){
+return match[1].trim();
 }
 }
 return '';
@@ -132,7 +164,7 @@ const now=Date.now();
 if(addr===lastA&&now-lastT<5000)return;
 if(cache[addr]){notify(cache[addr].t,cache[addr].z,cache[addr].l,addr);return;}
 
-const hasCity=/תל אביב|פתח תקווה|רמת גן|גבעתיים|חולון|בת ים|בני ברק|הרצליה/.test(addr);
+const hasCity=/תל אביב|פתח תקווה|רמת גן|גבעתיים|חולון|בת ים|בני ברק|הרצליה|ראשון לציון|רמת השרון/.test(addr);
 const q=hasCity?addr:addr+', תל אביב';
 const u='https://'+['nominatim','openstreetmap','org'].join('.')+'/search?format=json&limit=1&accept-language=he&q='+encodeURIComponent(q);
 
