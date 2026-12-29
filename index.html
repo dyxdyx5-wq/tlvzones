@@ -1,291 +1,150 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#1e293b">
-    <title>בדיקת אזור בתל אביב</title>
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-    <style>
-        * {
-            box-sizing: border-box;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-        }
-        body {
-            margin: 0;
-            padding: 20px;
-            background-color: #0f172a;
-            color: #f8fafc;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            min-height: 100vh;
-        }
-        .container {
-            width: 100%;
-            max-width: 420px;
-            background: #1e293b;
-            padding: 24px;
-            border-radius: 16px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
-            margin-top: 15px;
-        }
-        h1 {
-            margin: 0 0 20px 0;
-            font-size: 1.5rem;
-            text-align: center;
-            color: #38bdf8;
-        }
-        .input-group {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-        input[type="text"] {
-            width: 100%;
-            padding: 16px;
-            font-size: 1.1rem;
-            border: 2px solid #334155;
-            border-radius: 12px;
-            background: #0f172a;
-            color: white;
-            outline: none;
-        }
-        input[type="text"]:focus {
-            border-color: #38bdf8;
-        }
-        .btn-row {
-            display: flex;
-            gap: 10px;
-        }
-        button {
-            padding: 15px;
-            font-size: 1.05rem;
-            font-weight: bold;
-            border: none;
-            border-radius: 12px;
-            cursor: pointer;
-            transition: transform 0.1s;
-        }
-        button:active {
-            transform: scale(0.98);
-        }
-        .btn-camera {
-            background-color: #8b5cf6;
-            color: white;
-            width: 100%;
-            font-size: 1.15rem;
-        }
-        .btn-check {
-            background-color: #0284c7;
-            color: white;
-            flex: 2;
-        }
-        .btn-paste {
-            background-color: #334155;
-            color: #e2e8f0;
-            flex: 1;
-        }
-        #result {
-            margin-top: 24px;
-            padding: 20px;
-            border-radius: 12px;
-            text-align: center;
-            display: none;
-        }
-        .zone-title {
-            font-size: 2rem;
-            font-weight: 800;
-            margin-bottom: 8px;
-        }
-        .address-found {
-            font-size: 0.9rem;
-            opacity: 0.85;
-            line-height: 1.4;
-        }
-        .north { background-color: #065f46; border: 2px solid #10b981; }
-        .center { background-color: #1e40af; border: 2px solid #3b82f6; }
-        .south { background-color: #9a3412; border: 2px solid #f97316; }
-        .error { background-color: #7f1d1d; border: 2px solid #ef4444; }
-        .loader {
-            display: none;
-            text-align: center;
-            margin-top: 20px;
-            color: #38bdf8;
-            font-weight: 500;
-        }
-        .raw-ocr {
-            margin-top: 12px;
-            font-size: 0.8rem;
-            color: #94a3b8;
-            background: #0f172a;
-            padding: 10px;
-            border-radius: 8px;
-            display: none;
-            white-space: pre-wrap;
-            text-align: right;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>סורק אזורים ת"א</title>
+<script src="https://jsdelivr.net"></script>
+<style>
+*{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;user-select:none}
+body{margin:0;background:#000;color:#fff;height:100vh;overflow:hidden}
+.top{position:fixed;top:0;left:0;right:0;z-index:20;background:rgba(15,23,42,.9);padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+.stat{font-size:.9rem;color:#38bdf8;font-weight:700;display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;background:#10b981;border-radius:50%;animation:p 1s infinite}
+@keyframes p{50%{opacity:.4;transform:scale(1.2)}}
+button{border:none;border-radius:10px;font-weight:700;cursor:pointer}
+.b-mode{background:#334155;color:#fff;padding:8px 12px}
+#camView{position:relative;width:100%;height:100%}
+video{width:100%;height:100%;object-fit:cover}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.box{width:84%;max-width:380px;height:125px;border:3px solid #38bdf8;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.6)}
+.hint{margin-top:12px;background:rgba(15,23,42,.85);padding:5px 12px;border-radius:16px;font-size:.85rem}
+.prev{margin-top:6px;font-size:.8rem;color:#94a3b8;background:rgba(0,0,0,.75);padding:4px 10px;border-radius:6px;max-width:85%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#start{position:absolute;inset:0;background:#0f172a;z-index:15;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+.b-start{background:#0284c7;color:#fff;padding:16px 26px;font-size:1.15rem;margin-top:14px}
+#toast{position:fixed;bottom:24px;left:16px;right:16px;z-index:30;padding:18px;border-radius:16px;text-align:center;box-shadow:0 10px 25px rgba(0,0,0,.8);transform:translateY(150%);transition:transform .25s ease}
+#toast.show{transform:translateY(0)}
+.t-zone{font-size:2rem;font-weight:900}
+.t-st{font-size:1rem;opacity:.95;margin-top:4px}
+.north{background:#065f46;border:3px solid #10b981}
+.center{background:#1e40af;border:3px solid #3b82f6}
+.south{background:#9a3412;border:3px solid #f97316}
+#manView{display:none;padding:80px 20px;background:#0f172a;height:100vh;flex-direction:column;align-items:center}
+.mbox{width:100%;max-width:400px;background:#1e293b;padding:20px;border-radius:16px;display:flex;flex-direction:column;gap:12px}
+input{width:100%;padding:14px;font-size:1.1rem;border:2px solid #334155;border-radius:10px;background:#0f172a;color:#fff;user-select:text}
+.row{display:flex;gap:10px}
+.b-act{flex:1;padding:14px;color:#fff;font-size:1rem}
+</style>
 </head>
 <body>
-
-<div class="container">
-    <h1>📍 איזה אזור בתל אביב?</h1>
-    
-    <div class="input-group">
-        <!-- כפתור מצלמה נסתר שמופעל בלחיצה -->
-        <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display: none;" onchange="processImage(event)">
-        <button class="btn-camera" onclick="document.getElementById('cameraInput').click()">📷 צלם מדבקת כתובת</button>
-
-        <input type="text" id="addressInput" placeholder="או הקלד רחוב ומספר (דיזנגוף 100)" onkeypress="handleEnter(event)">
-        
-        <div class="btn-row">
-            <button class="btn-paste" onclick="pasteAndCheck()">📋 הדבק</button>
-            <button class="btn-check" onclick="checkAddress()">בדוק אזור</button>
-        </div>
-    </div>
-
-    <div class="loader" id="loader">מחפש כתובת...</div>
-
-    <div id="result">
-        <div class="zone-title" id="zoneTitle"></div>
-        <div class="address-found" id="addressDetails"></div>
-    </div>
-
-    <div class="raw-ocr" id="rawOcrBox"></div>
+<div class="top">
+<div class="stat"><div class="dot" id="dot" style="display:none"></div><span id="stTxt">מוכן לסריקה</span></div>
+<button class="b-mode" id="mBtn" onclick="toggleMode()">⌨️ ידני</button>
 </div>
-
+<div id="start">
+<h2 style="color:#38bdf8;margin:0 0 8px">סורק משלוחים רציף</h2>
+<p style="color:#94a3b8;margin:0">כוון לשורת הרחוב שעל המדבקה.<br>ההתראה תקפוץ ל-3 שניות אוטומטית.</p>
+<button class="b-start" onclick="init()">📷 הפעל מצלמה חיה</button>
+</div>
+<div id="camView">
+<video id="vid" autoplay playsinline muted></video>
+<div class="ov">
+<div class="box"></div>
+<div class="hint">מקם את הרחוב והמספר במסגרת</div>
+<div class="prev" id="prev">ממתין לטקסט...</div>
+</div>
+</div>
+<div id="manView">
+<div class="mbox">
+<input type="text" id="addrIn" placeholder="רחוב ומספר (למשל: דיזנגוף 100)">
+<div class="row">
+<button class="b-act" style="background:#334155" onclick="pasteChk()">📋 הדבק</button>
+<button class="b-act" style="background:#0284c7;flex:2" onclick="manChk()">בדוק אזור</button>
+</div>
+</div>
+</div>
+<div id="toast"><div class="t-zone" id="tZone"></div><div class="t-st" id="tSt"></div></div>
+<canvas id="cvs" style="display:none"></canvas>
 <script>
-    const NORTH_BORDER = 32.0965;
-    const SOUTH_BORDER = 32.0620;
-
-    function handleEnter(e) {
-        if (e.key === 'Enter') checkAddress();
-    }
-
-    async function pasteAndCheck() {
-        try {
-            const text = await navigator.clipboard.readText();
-            if (text) {
-                document.getElementById('addressInput').value = text;
-                checkAddress();
-            }
-        } catch (err) {
-            alert('יש לאשר גישה להדבקה בדפדפן, או להדביק ידנית בתיבה.');
-        }
-    }
-
-    // עיבוד תמונה מהמצלמה וקריאת טקסט בעברית
-    async function processImage(event) {
-        const file = event.target.files[0];
-        if (!file) return;
-
-        const loader = document.getElementById('loader');
-        const resultDiv = document.getElementById('result');
-        const rawOcrBox = document.getElementById('rawOcrBox');
-
-        resultDiv.style.display = 'none';
-        rawOcrBox.style.display = 'none';
-        loader.style.display = 'block';
-        loader.textContent = 'סורק מדבקה... (בפעם הראשונה לוקח כמה שניות)';
-
-        try {
-            const worker = await Tesseract.createWorker('heb');
-            const ret = await worker.recognize(file);
-            await worker.terminate();
-
-            const fullText = ret.data.text;
-            rawOcrBox.textContent = 'טקסט שזוהה במדבקה:\n' + fullText.trim();
-            rawOcrBox.style.display = 'block';
-
-            const extractedAddress = extractStreetFromText(fullText);
-            document.getElementById('addressInput').value = extractedAddress;
-
-            if (extractedAddress) {
-                checkAddress();
-            } else {
-                loader.style.display = 'none';
-                showResult('error', 'לא זוהתה כתובת ברורה', 'נסה לצלם קרוב יותר לשורת הרחוב או תקן ידנית בתיבה למעלה.');
-            }
-        } catch (err) {
-            loader.style.display = 'none';
-            showResult('error', 'שגיאה בסריקה', 'לא הצלחתי לקרוא את התמונה, נסה לצלם שוב באור טוב.');
-        }
-        // איפוס הקלט כדי שאפשר יהיה לצלם שוב ברצף
-        event.target.value = '';
-    }
-
-    // חילוץ חכם של שורת הרחוב והמספר מתוך כלל הטקסט שעל המדבקה
-    function extractStreetFromText(text) {
-        const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 2);
-        
-        // חיפוש שורה שמכילה אותיות בעברית וגם מספר בית (1-3 ספרות), תוך התעלמות ממספרי טלפון (05X)
-        for (let line of lines) {
-            if (/05\d/.test(line) || /טלפון|נייד|הזמנה|קומה|דירה/.test(line)) continue;
-            const match = line.match(/([א-ת"'\s-]{2,}\s+\d{1,3})/);
-            if (match) {
-                return match[1].trim();
-            }
-        }
-        // אם לא נמצאה תבנית מדויקת, מחזיר את השורה הראשונה עם אותיות בעברית
-        const hebrewLine = lines.find(l => /[א-ת]{3,}/.test(l) && !/תל אביב/.test(l));
-        return hebrewLine || '';
-    }
-
-    async function checkAddress() {
-        const input = document.getElementById('addressInput').value.trim();
-        const resultDiv = document.getElementById('result');
-        const loader = document.getElementById('loader');
-
-        if (!input) return;
-
-        resultDiv.style.display = 'none';
-        loader.style.display = 'block';
-        loader.textContent = 'מחפש כתובת...';
-
-        const query = input.includes('תל אביב') ? input : input + ', תל אביב';
-        const host = ['nominatim', 'openstreetmap', 'org'].join('.');
-        const url = 'https://' + host + '/search?format=json&limit=1&accept-language=he&q=' + encodeURIComponent(query);
-
-        try {
-            const response = await fetch(url);
-            if (!response.ok) throw new Error('HTTP ' + response.status);
-            const data = await response.json();
-            loader.style.display = 'none';
-
-            if (data.length === 0) {
-                showResult('error', 'לא נמצאה כתובת', 'בדוק את הטקסט שזוהה בתיבה למעלה ותקן במידת הצורך.');
-                return;
-            }
-
-            const lat = parseFloat(data[0].lat);
-            const displayName = data[0].display_name;
-
-            if (lat >= NORTH_BORDER) {
-                showResult('north', 'צפון תל אביב', displayName);
-            } else if (lat <= SOUTH_BORDER) {
-                showResult('south', 'דרום תל אביב', displayName);
-            } else {
-                showResult('center', 'מרכז תל אביב', displayName);
-            }
-
-        } catch (error) {
-            loader.style.display = 'none';
-            showResult('error', 'שגיאת תקשורת', 'נסה שוב בעוד רגע או בדוק חיבור לאינטרנט.');
-        }
-    }
-
-    function showResult(type, title, details) {
-        const resultDiv = document.getElementById('result');
-        const zoneTitle = document.getElementById('zoneTitle');
-        const addressDetails = document.getElementById('addressDetails');
-
-        resultDiv.className = type;
-        zoneTitle.textContent = title;
-        addressDetails.textContent = details;
-        resultDiv.style.display = 'block';
-    }
+const N_B=32.0965,S_B=32.0620,cache={};
+let worker=null,scanning=false,manual=false,tOut=null,lastA='',lastT=0;
+async function init(){
+document.getElementById('start').style.display='none';
+const st=document.getElementById('stTxt');
+st.textContent='טוען מנוע סריקה...';
+try{
+const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
+const v=document.getElementById('vid');
+v.srcObject=s;await v.play();
+worker=await Tesseract.createWorker('heb');
+document.getElementById('dot').style.display='block';
+st.textContent='סורק ברצף...';
+scanning=true;loop();
+}catch(e){st.textContent='אין גישה למצלמה';alert('יש לאשר מצלמה בדפדפן.');}
+}
+async function loop(){
+if(!scanning||manual)return;
+const v=document.getElementById('vid'),c=document.getElementById('cvs'),ctx=c.getContext('2d');
+if(v.readyState===v.HAVE_ENOUGH_DATA&&worker){
+const w=v.videoWidth*.8,h=v.videoHeight*.22,x=(v.videoWidth-w)/2,y=(v.videoHeight-h)/2;
+c.width=w;c.height=h;ctx.drawImage(v,x,y,w,h,0,0,w,h);
+try{
+const r=await worker.recognize(c),txt=r.data.text.trim();
+if(txt)document.getElementById('prev').textContent='נקלט: '+txt.replace(/\n/g,' ');
+const st=extract(txt);
+if(st)await lookup(st);
+}catch(e){}
+}
+setTimeout(loop,450);
+}
+function extract(t){
+for(let l of t.split('\n').map(s=>s.trim()).filter(s=>s.length>3)){
+if(/05\d|טלפון|נייד|הזמנה|קומה|דירה/.test(l))continue;
+const m=l.match(/([א-ת"'\s-]{2,}\s+\d{1,3})/);
+if(m)return m[1].trim();
+}
+return '';
+}
+async function lookup(st){
+const now=Date.now();
+if(st===lastA&&now-lastT<5000)return;
+if(cache[st]){notify(cache[st].t,cache[st].z,cache[st].l,st);return;}
+const q=st.includes('תל אביב')?st:st+', תל אביב';
+const u='https://'+['nominatim','openstreetmap','org'].join('.')+'/search?format=json&limit=1&accept-language=he&q='+encodeURIComponent(q);
+try{
+const res=await fetch(u);if(!res.ok)return;
+const d=await res.json();if(!d.length)return;
+const lat=parseFloat(d[0].lat),lbl=d[0].display_name.split(',').slice(0,2).join(',');
+let t='center',z='מרכז תל אביב';
+if(lat>=N_B){t='north';z='צפון תל אביב';}else if(lat<=S_B){t='south';z='דרום תל אביב';}
+cache[st]={t,z,l:lbl};notify(t,z,lbl,st);
+}catch(e){}
+}
+function notify(t,z,l,raw){
+lastA=raw;lastT=Date.now();
+if(navigator.vibrate)navigator.vibrate(120);
+const b=document.getElementById('toast');
+b.className=t+' show';
+document.getElementById('tZone').textContent=z;
+document.getElementById('tSt').textContent=l;
+clearTimeout(tOut);
+tOut=setTimeout(()=>b.classList.remove('show'),3000);
+}
+function toggleMode(){
+manual=!manual;
+document.getElementById('camView').style.display=manual?'none':'block';
+document.getElementById('manView').style.display=manual?'flex':'none';
+document.getElementById('mBtn').textContent=manual?'📷 מצלמה':'⌨️ ידני';
+if(!manual&&scanning)loop();
+}
+async function pasteChk(){
+try{const t=await navigator.clipboard.readText();if(t){document.getElementById('addrIn').value=t;manChk();}}
+catch(e){alert('אשר גישה להדבקה.');}
+}
+async function manChk(){
+const v=document.getElementById('addrIn').value.trim();
+if(v){lastA='';await lookup(v);}
+}
 </script>
-
 </body>
 </html>
