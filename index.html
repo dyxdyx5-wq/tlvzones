@@ -131,7 +131,7 @@
 </div>
 
 <script>
-    // הגדרת גבולות קווי הרוחב (ניתן לשינוי בקלות לפי הצורך שלך)
+    // הגדרת גבולות קווי הרוחב
     const NORTH_BORDER = 32.0965; // קו נחל הירקון (מצפון לו = צפון ת"א)
     const SOUTH_BORDER = 32.0620; // קו דרך בגין / אלנבי דרום (מדרום לו = דרום ת"א)
 
@@ -161,9 +161,9 @@
         resultDiv.style.display = 'none';
         loader.style.display = 'block';
 
-        // הוספת "תל אביב" לחיפוש אם המשתמש לא הקליד זאת
-        const query = input.includes('תל אביב') ? input : `${input}, תל אביב`;
-        const url = `https://openstreetmap.org{encodeURIComponent(query)}&limit=1&accept-language=he`;
+        const query = input.includes('תל אביב') ? input : input + ', תל אביב';
+        const baseUrl = 'https://openstreetmap.org';
+        const url = baseUrl + '?format=json&limit=1&accept-language=he&q=' + encodeURIComponent(query);
 
         try {
             const response = await fetch(url);
@@ -178,7 +178,6 @@
             const lat = parseFloat(data[0].lat);
             const displayName = data[0].display_name;
 
-            // בדיקה מול קווי הרוחב שהוגדרו
             if (lat >= NORTH_BORDER) {
                 showResult('north', 'צפון תל אביב', displayName);
             } else if (lat <= SOUTH_BORDER) {
