@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1e293b">
+    <title>בדיקת אזור בתל אביב</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            width: 100%;
+            max-width: 420px;
+            background: #1e293b;
+            padding: 24px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+            margin-top: 20px;
+        }
+        h1 {
+            margin: 0 0 20px 0;
+            font-size: 1.5rem;
+            text-align: center;
+            color: #38bdf8;
+        }
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        input {
+            width: 100%;
+            padding: 16px;
+            font-size: 1.1rem;
+            border: 2px solid #334155;
+            border-radius: 12px;
+            background: #0f172a;
+            color: white;
+            outline: none;
+        }
+        input:focus {
+            border-color: #38bdf8;
+        }
+        .btn-row {
+            display: flex;
+            gap: 10px;
+        }
+        button {
+            flex: 1;
+            padding: 16px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        .btn-check {
+            background-color: #0284c7;
+            color: white;
+            flex: 2;
+        }
+        .btn-paste {
+            background-color: #334155;
+            color: #e2e8f0;
+            flex: 1;
+        }
+        #result {
+            margin-top: 24px;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            display: none;
+        }
+        .zone-title {
+            font-size: 2rem;
+            font-weight: 800;
+            margin-bottom: 8px;
+        }
+        .address-found {
+            font-size: 0.9rem;
+            opacity: 0.85;
+            line-height: 1.4;
+        }
+        .north { background-color: #065f46; border: 2px solid #10b981; }
+        .center { background-color: #1e40af; border: 2px solid #3b82f6; }
+        .south { background-color: #9a3412; border: 2px solid #f97316; }
+        .error { background-color: #7f1d1d; border: 2px solid #ef4444; }
+        .loader {
+            display: none;
+            text-align: center;
+            margin-top: 20px;
+            color: #94a3b8;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📍 איזה אזור בתל אביב?</h1>
+    
+    <div class="input-group">
+        <input type="text" id="addressInput" placeholder="הכנס רחוב ומספר (למשל: דיזנגוף 100)" onkeypress="handleEnter(event)">
+        <div class="btn-row">
+            <button class="btn-paste" onclick="pasteAndCheck()">📋 הדבק</button>
+            <button class="btn-check" onclick="checkAddress()">בדוק אזור</button>
+        </div>
+    </div>
+
+    <div class="loader" id="loader">מחפש כתובת...</div>
+
+    <div id="result">
+        <div class="zone-title" id="zoneTitle"></div>
+        <div class="address-found" id="addressDetails"></div>
+    </div>
+</div>
+
+<script>
+    // הגדרת גבולות קווי הרוחב (ניתן לשינוי בקלות לפי הצורך שלך)
+    const NORTH_BORDER = 32.0965; // קו נחל הירקון (מצפון לו = צפון ת"א)
+    const SOUTH_BORDER = 32.0620; // קו דרך בגין / אלנבי דרום (מדרום לו = דרום ת"א)
+
+    function handleEnter(e) {
+        if (e.key === 'Enter') checkAddress();
+    }
+
+    async function pasteAndCheck() {
+        try {
+            const text = await navigator.clipboard.readText();
+            if (text) {
+                document.getElementById('addressInput').value = text;
+                checkAddress();
+            }
+        } catch (err) {
+            alert('יש לאשר גישה להדבקה בדפדפן, או להדביק ידנית בתיבה.');
+        }
+    }
+
+    async function checkAddress() {
+        const input = document.getElementById('addressInput').value.trim();
+        const resultDiv = document.getElementById('result');
+        const loader = document.getElementById('loader');
+
+        if (!input) return;
+
+        resultDiv.style.display = 'none';
+        loader.style.display = 'block';
+
+        // הוספת "תל אביב" לחיפוש אם המשתמש לא הקליד זאת
+        const query = input.includes('תל אביב') ? input : `${input}, תל אביב`;
+        const url = `https://openstreetmap.org{encodeURIComponent(query)}&limit=1&accept-language=he`;
+
+        try {
+            const response = await fetch(url);
+            const data = await response.json();
+            loader.style.display = 'none';
+
+            if (data.length === 0) {
+                showResult('error', 'לא נמצאה כתובת', 'נסה לדייק את שם הרחוב או המספר.');
+                return;
+            }
+
+            const lat = parseFloat(data[0].lat);
+            const displayName = data[0].display_name;
+
+            // בדיקה מול קווי הרוחב שהוגדרו
+            if (lat >= NORTH_BORDER) {
+                showResult('north', 'צפון תל אביב', displayName);
+            } else if (lat <= SOUTH_BORDER) {
+                showResult('south', 'דרום תל אביב', displayName);
+            } else {
+                showResult('center', 'מרכז תל אביב', displayName);
+            }
+
+        } catch (error) {
+            loader.style.display = 'none';
+            showResult('error', 'שגיאת תקשורת', 'בדוק את החיבור לאינטרנט ונסה שוב.');
+        }
+    }
+
+    function showResult(type, title, details) {
+        const resultDiv = document.getElementById('result');
+        const zoneTitle = document.getElementById('zoneTitle');
+        const addressDetails = document.getElementById('addressDetails');
+
+        resultDiv.className = type;
+        zoneTitle.textContent = title;
+        addressDetails.textContent = details;
+        resultDiv.style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
