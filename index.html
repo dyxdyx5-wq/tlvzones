@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
 <title>סורק אזורים ת"א</title>
-<script src="https://jsdelivr.net"></script>
 <style>
 *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;user-select:none}
 body{margin:0;background:#000;color:#fff;height:100vh;overflow:hidden}
@@ -17,9 +16,9 @@ button{border:none;border-radius:10px;font-weight:700;cursor:pointer}
 #camView{position:relative;width:100%;height:100%}
 video{width:100%;height:100%;object-fit:cover}
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
-.box{width:84%;max-width:380px;height:125px;border:3px solid #38bdf8;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.6)}
+.box{width:86%;max-width:400px;height:130px;border:3px solid #38bdf8;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.6)}
 .hint{margin-top:12px;background:rgba(15,23,42,.85);padding:5px 12px;border-radius:16px;font-size:.85rem}
-.prev{margin-top:6px;font-size:.8rem;color:#94a3b8;background:rgba(0,0,0,.75);padding:4px 10px;border-radius:6px;max-width:85%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prev{margin-top:6px;font-size:.85rem;color:#38bdf8;background:rgba(0,0,0,.8);padding:5px 12px;border-radius:6px;max-width:88%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #start{position:absolute;inset:0;background:#0f172a;z-index:15;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
 .b-start{background:#0284c7;color:#fff;padding:16px 26px;font-size:1.15rem;margin-top:14px}
 #toast{position:fixed;bottom:24px;left:16px;right:16px;z-index:30;padding:18px;border-radius:16px;text-align:center;box-shadow:0 10px 25px rgba(0,0,0,.8);transform:translateY(150%);transition:transform .25s ease}
@@ -29,6 +28,7 @@ video{width:100%;height:100%;object-fit:cover}
 .north{background:#065f46;border:3px solid #10b981}
 .center{background:#1e40af;border:3px solid #3b82f6}
 .south{background:#9a3412;border:3px solid #f97316}
+.outside{background:#334155;border:3px solid #94a3b8}
 #manView{display:none;padding:80px 20px;background:#0f172a;height:100vh;flex-direction:column;align-items:center}
 .mbox{width:100%;max-width:400px;background:#1e293b;padding:20px;border-radius:16px;display:flex;flex-direction:column;gap:12px}
 input{width:100%;padding:14px;font-size:1.1rem;border:2px solid #334155;border-radius:10px;background:#0f172a;color:#fff;user-select:text}
@@ -68,58 +68,90 @@ input{width:100%;padding:14px;font-size:1.1rem;border:2px solid #334155;border-r
 <script>
 const N_B=32.0965,S_B=32.0620,cache={};
 let worker=null,scanning=false,manual=false,tOut=null,lastA='',lastT=0;
+
+function loadOCR(){
+return new Promise((res,rej)=>{
+if(window.Tesseract)return res();
+const s=document.createElement('script');
+s.src='https://unpkg.com';
+s.onload=res;s.onerror=rej;
+document.head.appendChild(s);
+});
+}
+
 async function init(){
 document.getElementById('start').style.display='none';
 const st=document.getElementById('stTxt');
-st.textContent='טוען מנוע סריקה...';
+st.textContent='פותח מצלמה...';
 try{
 const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
 const v=document.getElementById('vid');
 v.srcObject=s;await v.play();
+}catch(e){st.textContent='שגיאת מצלמה: '+e.name;return;}
+
+st.textContent='טוען מנוע קריאה (המתן)...';
+try{
+await loadOCR();
 worker=await Tesseract.createWorker('heb');
 document.getElementById('dot').style.display='block';
 st.textContent='סורק ברצף...';
 scanning=true;loop();
-}catch(e){st.textContent='אין גישה למצלמה';alert('יש לאשר מצלמה בדפדפן.');}
+}catch(e){st.textContent='שגיאת טעינת מנוע: '+e.message;}
 }
+
 async function loop(){
 if(!scanning||manual)return;
 const v=document.getElementById('vid'),c=document.getElementById('cvs'),ctx=c.getContext('2d');
 if(v.readyState===v.HAVE_ENOUGH_DATA&&worker){
-const w=v.videoWidth*.8,h=v.videoHeight*.22,x=(v.videoWidth-w)/2,y=(v.videoHeight-h)/2;
+const w=v.videoWidth*.84,h=v.videoHeight*.24,x=(v.videoWidth-w)/2,y=(v.videoHeight-h)/2;
 c.width=w;c.height=h;ctx.drawImage(v,x,y,w,h,0,0,w,h);
 try{
 const r=await worker.recognize(c),txt=r.data.text.trim();
 if(txt)document.getElementById('prev').textContent='נקלט: '+txt.replace(/\n/g,' ');
-const st=extract(txt);
-if(st)await lookup(st);
+const addr=extract(txt);
+if(addr)await lookup(addr);
 }catch(e){}
 }
 setTimeout(loop,450);
 }
+
 function extract(t){
 for(let l of t.split('\n').map(s=>s.trim()).filter(s=>s.length>3)){
-if(/05\d|טלפון|נייד|הזמנה|קומה|דירה/.test(l))continue;
-const m=l.match(/([א-ת"'\s-]{2,}\s+\d{1,3})/);
-if(m)return m[1].trim();
+if(/05\d|טלפון|נייד|הזמנה|מאת:|עבור:|קומה|דירה/.test(l))continue;
+if(/[א-ת]{2,}\s+\d{1,3}/.test(l)){
+return l.replace(/[^א-ת0-9\s"'-]/g,' ').replace(/\s+/g,' ').trim();
+}
 }
 return '';
 }
-async function lookup(st){
+
+async function lookup(addr){
 const now=Date.now();
-if(st===lastA&&now-lastT<5000)return;
-if(cache[st]){notify(cache[st].t,cache[st].z,cache[st].l,st);return;}
-const q=st.includes('תל אביב')?st:st+', תל אביב';
+if(addr===lastA&&now-lastT<5000)return;
+if(cache[addr]){notify(cache[addr].t,cache[addr].z,cache[addr].l,addr);return;}
+
+const hasCity=/תל אביב|פתח תקווה|רמת גן|גבעתיים|חולון|בת ים|בני ברק|הרצליה/.test(addr);
+const q=hasCity?addr:addr+', תל אביב';
 const u='https://'+['nominatim','openstreetmap','org'].join('.')+'/search?format=json&limit=1&accept-language=he&q='+encodeURIComponent(q);
+
 try{
 const res=await fetch(u);if(!res.ok)return;
 const d=await res.json();if(!d.length)return;
-const lat=parseFloat(d[0].lat),lbl=d[0].display_name.split(',').slice(0,2).join(',');
+const lat=parseFloat(d[0].lat),disp=d[0].display_name;
+const lbl=disp.split(',').slice(0,2).join(',');
 let t='center',z='מרכז תל אביב';
-if(lat>=N_B){t='north';z='צפון תל אביב';}else if(lat<=S_B){t='south';z='דרום תל אביב';}
-cache[st]={t,z,l:lbl};notify(t,z,lbl,st);
+
+if(!disp.includes('תל אביב')){
+t='outside';z='מחוץ לתל אביב';
+}else if(lat>=N_B){
+t='north';z='צפון תל אביב';
+}else if(lat<=S_B){
+t='south';z='דרום תל אביב';
+}
+cache[addr]={t,z,l:lbl};notify(t,z,lbl,addr);
 }catch(e){}
 }
+
 function notify(t,z,l,raw){
 lastA=raw;lastT=Date.now();
 if(navigator.vibrate)navigator.vibrate(120);
@@ -130,6 +162,7 @@ document.getElementById('tSt').textContent=l;
 clearTimeout(tOut);
 tOut=setTimeout(()=>b.classList.remove('show'),3000);
 }
+
 function toggleMode(){
 manual=!manual;
 document.getElementById('camView').style.display=manual?'none':'block';
