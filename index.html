@@ -131,9 +131,8 @@
 </div>
 
 <script>
-    // הגדרת גבולות קווי הרוחב
-    const NORTH_BORDER = 32.0965; // קו נחל הירקון (מצפון לו = צפון ת"א)
-    const SOUTH_BORDER = 32.0620; // קו דרך בגין / אלנבי דרום (מדרום לו = דרום ת"א)
+    const NORTH_BORDER = 32.0965;
+    const SOUTH_BORDER = 32.0620;
 
     function handleEnter(e) {
         if (e.key === 'Enter') checkAddress();
@@ -162,11 +161,12 @@
         loader.style.display = 'block';
 
         const query = input.includes('תל אביב') ? input : input + ', תל אביב';
-        const baseUrl = 'https://openstreetmap.org';
-        const url = baseUrl + '?format=json&limit=1&accept-language=he&q=' + encodeURIComponent(query);
+        const host = ['nominatim', 'openstreetmap', 'org'].join('.');
+        const url = 'https://' + host + '/search?format=json&limit=1&accept-language=he&q=' + encodeURIComponent(query);
 
         try {
             const response = await fetch(url);
+            if (!response.ok) throw new Error('HTTP ' + response.status);
             const data = await response.json();
             loader.style.display = 'none';
 
@@ -188,7 +188,7 @@
 
         } catch (error) {
             loader.style.display = 'none';
-            showResult('error', 'שגיאת תקשורת', 'בדוק את החיבור לאינטרנט ונסה שוב.');
+            showResult('error', 'שגיאת תקשורת', 'נסה שוב בעוד רגע או בדוק חיבור לאינטרנט.');
         }
     }
 
