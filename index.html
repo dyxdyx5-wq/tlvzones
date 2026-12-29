@@ -73,8 +73,10 @@ function loadOCR(){
 return new Promise((res,rej)=>{
 if(window.Tesseract)return res();
 const s=document.createElement('script');
-s.src='https://unpkg.com';
-s.onload=res;s.onerror=rej;
+const host=['cdn','jsdelivr','net'].join('.');
+s.src='https://'+host+'/npm/tesseract.js@5/dist/tesseract.min.js';
+s.onload=res;
+s.onerror=()=>rej(new Error('נכשלה הורדת ספריית OCR'));
 document.head.appendChild(s);
 });
 }
@@ -96,7 +98,7 @@ worker=await Tesseract.createWorker('heb');
 document.getElementById('dot').style.display='block';
 st.textContent='סורק ברצף...';
 scanning=true;loop();
-}catch(e){st.textContent='שגיאת טעינת מנוע: '+e.message;}
+}catch(e){st.textContent='שגיאת טעינה: '+(e.message||e);}
 }
 
 async function loop(){
